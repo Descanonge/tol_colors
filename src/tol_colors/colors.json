@@ -32,8 +32,8 @@
         },
         "high_contrast": {
             "blue":"#004488",
-            "red":"#BB5566",
-            "yellow":"#DDAA33"
+            "yellow":"#DDAA33",
+            "red":"#BB5566"
         },
         "medium_contrast": {
             "light_blue":"#6699CC",

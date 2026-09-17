@@ -43,7 +43,7 @@ Muted = namedtuple(
     "rose, indigo, sand, green, cyan, wine, teal, olive, purple, pale_grey",
 )
 
-HighContrast = namedtuple("HighContrast", "blue, red, yellow")
+HighContrast = namedtuple("HighContrast", "blue, yellow, red")
 MediumContrast = namedtuple(
     "MediumContrast",
     [
