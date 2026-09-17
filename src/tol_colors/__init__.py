@@ -7,7 +7,7 @@ Colorsets and colormaps designed by PT. Software initially written by PT. Softwa
 expanded, packaged, and maintained by CH.
 """
 
-# ruff: noqa: N815, N816
+# ruff: noqa: N816
 
 import functools
 import importlib.metadata
@@ -224,7 +224,7 @@ def set_default_colors(
         line_idx = 0
         for i, line in enumerate(lines):
             if line.startswith("axes.prop") and (
-                "cycler('color')" or 'cycler("color")' in line
+                "cycler('color'" in line or 'cycler("color"' in line
             ):
                 has_line = True
                 line_idx = i
