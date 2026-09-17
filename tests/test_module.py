@@ -1,6 +1,7 @@
 """Test all module."""
 
 import os
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pytest
@@ -49,47 +50,95 @@ class TestColorsets:
         assert tc.dark.dark_green == "#225522"
         assert tc.land_cover.mixed_forest == "#55AA22"
 
-    def test_set_default(self, capfd, tmp_path):
-        def config_line(cset):
-            colors = [f"'{c[1:]}'" for c in tc.colorsets[cset]]
-            line = f"axes.prop_cycle : cycler('color', [{', '.join(colors)}])"
-            return line
 
-        target_bright = (
-            "axes.prop_cycle : cycler('color', ['4477AA', 'EE6677', '228833', "
-            "'CCBB44', '66CCEE', 'AA3377', 'BBBBBB'])"
-        )
-        assert config_line("bright") == target_bright
+class TestSetDefault:
+    def config_line(self, cset: str):
+        colors = [c[1:] for c in tc.colorsets[cset]]
+        line = f"axes.prop_cycle : cycler(color={colors!s})"
+        return line
 
-        # Test dry-run
+    def test_dry(self, tmp_path: Path) -> None:
         fname = tmp_path / "matplotlibrc"
-        tc.set_default_colors("bright", fname=fname, dry=True)
+        tc.set_default_colors("bright", fname=str(fname), dry=True)
         assert not os.path.exists(fname)
+
+        # existing file
+        tc.set_default_colors("vibrant", fname=str(fname))
+        with open(fname) as fp:
+            content = fp.read()
+        tc.set_default_colors("bright", fname=str(fname), dry=True)
+        with open(fname) as fp:
+            new_content = fp.read()
+        assert new_content == content
+
+    def test_print_output(self, capfd, tmp_path: Path) -> None:
+        fname = tmp_path / "matplotlibrc"
+
+        lines = [
+            f"New config line: {self.config_line('bright')}",
+            f"Injecting line in file '{fname!s}'",
+        ]
+
+        tc.set_default_colors("bright", fname=str(fname))
         captured = capfd.readouterr()
-        assert captured.out.splitlines()[-1] == "New config line: " + target_bright
+        assert captured.out.splitlines() == lines
 
-        # Test writing to file
-        tc.set_default_colors("bright", fname=fname)
+        lines = [
+            f"New config line: {self.config_line('vibrant')}",
+            f"Injecting line in file '{fname!s}'",
+            f"Replacing existing line 0:'{self.config_line('bright')}'",
+        ]
+        tc.set_default_colors("vibrant", fname=str(fname))
+        captured = capfd.readouterr()
+        assert captured.out.splitlines() == lines
+
+    def test_new_file(self, tmp_path: Path) -> None:
+        fname = tmp_path / "matplotlibrc"
+        tc.set_default_colors("bright", fname=str(fname))
+
         with open(fname) as fd:
             lines = fd.readlines()
             assert len(lines) == 1
-            assert lines[0] == target_bright + "\n"
+            assert lines[0].strip() == self.config_line("bright")
 
-        # Test changing existing file (only one line in file)
-        tc.set_default_colors("vibrant", fname=fname)
+    def test_existing_file(self, tmp_path: Path) -> None:
+        fname = tmp_path / "matplotlibrc"
+        tc.set_default_colors("bright", fname=str(fname))
+        tc.set_default_colors("vibrant", fname=str(fname))
+
         with open(fname) as fd:
             lines = fd.readlines()
             assert len(lines) == 1
-            assert lines[0] == config_line("vibrant") + "\n"
+            assert lines[0].strip() == self.config_line("vibrant")
 
-        # changing existing file (multiple lines)
-        lines += ["\n", "font.size : 9\n"]
+    def test_existing_file_multiline(self, tmp_path: Path) -> None:
+        fname = tmp_path / "matplotlibrc"
+        lines = [
+            "font.size : 9\n",
+            "\n",
+            self.config_line("bright") + "\n",
+            "\n",
+            "figure.dpi : 150\n",
+        ]
         with open(fname, "w") as fd:
             fd.writelines(lines)
-        tc.set_default_colors("pale", fname=fname)
+
+        tc.set_default_colors("vibrant", fname=str(fname))
+        lines[2] = self.config_line("vibrant") + "\n"
         with open(fname) as fd:
-            lines = fd.readlines()
-            assert lines == [config_line("pale") + "\n", "\n", "font.size : 9\n"]
+            assert fd.readlines() == lines
+
+    def test_existing_complex_cycler(self, tmp_path: Path) -> None:
+        fname = tmp_path / "matplotlibrc"
+        lines = [
+            "font.size : 9\n",
+            "axes.prop_cycle : cycler(color=['r', 'g'], linestyle=['-', '--'])\n",
+        ]
+        with open(fname, "w") as fd:
+            fd.writelines(lines)
+
+        with pytest.raises(RuntimeError):
+            tc.set_default_colors("vibrant", fname=str(fname))
 
 
 class TestColormaps:

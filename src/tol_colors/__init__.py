@@ -200,42 +200,46 @@ def set_default_colors(
         If set to True, the function will only print the new configuration line to
         stdout and will not modify any file. You can then copy-paste the line manually.
     """
-    colors = [f"'{c[1:]}'" for c in colorsets[cset]]
-    newline = f"axes.prop_cycle : cycler('color', [{', '.join(colors)}])\n"
+    colors = [c[1:] for c in colorsets[cset]]
+    newline = f"axes.prop_cycle : cycler(color={colors!r})\n"
     print(f"New config line: {newline}", end="")
-
-    if dry:
-        return
 
     if fname is None:
         fname = os.path.join(matplotlib.get_configdir(), "matplotlibrc")
     print(f"Injecting line in file '{fname}'")
 
-    base_dir = os.path.dirname(fname)
-    if not os.path.exists(base_dir):
-        os.makedirs(base_dir, exist_ok=True)
-
     if os.path.exists(fname):
-        # check if cycler for color already exists in file
         with open(fname) as fp:
             lines = fp.readlines()
 
-        has_line = False
-        line_idx = 0
-        for i, line in enumerate(lines):
-            if line.startswith("axes.prop") and (
-                "cycler('color'" in line or 'cycler("color"' in line
-            ):
-                has_line = True
-                line_idx = i
-                break
+        rcparams = matplotlib.rc_params_from_file(fname, use_default_template=False)
+        old_cycler = rcparams.get("axes.prop_cycle")
 
-        if has_line:
+        if old_cycler is not None:
+            if old_cycler.keys != {"color"}:
+                raise RuntimeError(
+                    "Cannot replace existing cycler that contains keys "
+                    f"other than color: {old_cycler}"
+                )
+
+            line_idx = 0
+            for i, line in enumerate(lines):
+                if line.startswith("axes.prop_cycle"):
+                    line_idx = i
+                    break
+            print(f"Replacing existing line {line_idx}:'{line.strip()}'")
             lines[line_idx] = newline
         else:
             lines.append(newline)
     else:
         lines = [newline]
+
+    if dry:
+        return
+
+    base_dir = os.path.dirname(fname)
+    if not os.path.exists(base_dir):
+        os.makedirs(base_dir, exist_ok=True)
 
     with open(fname, "w") as fp:
         fp.writelines(lines)
