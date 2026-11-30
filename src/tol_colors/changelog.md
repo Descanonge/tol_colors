@@ -1,3 +1,12 @@
+## v2.3
+
+**Breaking changes**
+- Remove black and white from medium-contrast and high-contrast colorsets
+- Reorder medium-contrast and high-contrast to match the order recommended by the technical notes
+- Raise minimum python requirement to >= 3.11
+
+- Fix pending deprecation warnings for `Colormap.set_bad` for matplotlib >= 3.11
+- Fix `set_default_colors`: better detection of cycler line, avoiding possible duplicates
 
 ## v2.2
 
