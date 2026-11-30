@@ -63,9 +63,9 @@ html_theme_options = dict(
     show_toc_level=2,
     collapse_navigation=False,
     # Navigation bar
-    navbar_start=["navbar-logo", "navbar-icon-links"],
+    navbar_start=["navbar-logo"],
     navbar_center=["navbar-nav"],
-    navbar_end=["search-button"],
+    navbar_end=["search-button", "navbar-icon-links"],
     # Footer
     show_prev_next=False,
     article_footer_items=[],
