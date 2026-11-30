@@ -1,13 +1,18 @@
 """Test all module."""
 
+import json
 import os
+from importlib import resources
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pytest
-from matplotlib.colors import LinearSegmentedColormap, ListedColormap
+from matplotlib.colors import LinearSegmentedColormap, ListedColormap, to_rgba
 
 import tol_colors as tc
+
+with resources.files("tol_colors").joinpath("colors.json").open("r") as fp:
+    _colors = json.load(fp)
 
 
 class TestColorsets:
@@ -49,6 +54,12 @@ class TestColorsets:
         assert tc.light.pink == "#FFAABB"
         assert tc.dark.dark_green == "#225522"
         assert tc.land_cover.mixed_forest == "#55AA22"
+
+    def test_all_values(self):
+        for name in self.csets_type:
+            cset = tc.colorsets[name]
+            for colorname in cset._fields:
+                assert getattr(cset, colorname) == _colors["colorsets"][name][colorname]
 
 
 class TestSetDefault:
@@ -180,6 +191,19 @@ class TestColormaps:
     def test_copy(self):
         for name in self.get_all():
             assert tc.colormaps[name] is not getattr(tc, name)
+
+    def test_bad(self):
+        for name in self.get_all():
+            if name.startswith("rainbow"):
+                if name.startswith("rainbow_Pu"):
+                    bad = _colors["rainbow_linear"]["bad_Pu"]
+                else:
+                    bad = _colors["rainbow_linear"]["bad_Wh"]
+            else:
+                name_data = name.removesuffix("_r").removesuffix("_discrete")
+                bad = _colors["colormaps"][name_data]["bad"]
+            cmap = tc.colormaps[name]
+            assert all(cmap.get_bad() == to_rgba(bad))
 
     def test_types(self):
         for name in self.get_linear():
