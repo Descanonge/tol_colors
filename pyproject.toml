@@ -44,7 +44,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     'ruff',
-    'mypy>=1.5',
+    'pyrefly',
     'pytest>=7.4',
 ]
 docs = [
@@ -60,9 +60,8 @@ tests = [
 'Source' = 'https://github.com/Descanonge/tol_colors'
 'Documentation' = 'https://tol-colors.readthedocs.io'
 
-[tool.mypy]
-disable_error_code = ['annotation-unchecked']
-ignore_missing_imports = true
+[tool.pyrefly]
+preset = "default"
 
 [tool.ruff]
 line-length = 88
