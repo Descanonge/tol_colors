@@ -7,7 +7,7 @@ Colorsets and colormaps designed by PT. Software initially written by PT. Softwa
 expanded, packaged, and maintained by CH.
 """
 
-# ruff: noqa: N815, N816
+# ruff: noqa: N816
 
 import functools
 import importlib.metadata
@@ -43,18 +43,16 @@ Muted = namedtuple(
     "rose, indigo, sand, green, cyan, wine, teal, olive, purple, pale_grey",
 )
 
-HighContrast = namedtuple("HighContrast", "black, blue, red, yellow, white")
+HighContrast = namedtuple("HighContrast", "blue, yellow, red")
 MediumContrast = namedtuple(
     "MediumContrast",
     [
-        "white",
         "light_blue",
         "dark_blue",
         "light_yellow",
+        "dark_red",
         "dark_yellow",
         "light_red",
-        "dark_red",
-        "black",
     ],
 )
 
@@ -192,7 +190,7 @@ def set_default_colors(
         <https://matplotlib.org/stable/users/explain/customizing.html>`__).
         If left to None, it will default to:
 
-        - ``$MPLCONFIGDIR`` if set, else
+        - ``$MPLCONFIGDIR/matplotlibrc`` if set, else
         - On Unix/Linux: ``$XDG_CONFIG_HOME/matplotlib/matplotlibrc`` if set, else
           ``$HOME/.config/matplotlib/matplotlibrc``
         - On other platforms ``$HOME/.matplotlib/matplotlibrc``
@@ -202,42 +200,46 @@ def set_default_colors(
         If set to True, the function will only print the new configuration line to
         stdout and will not modify any file. You can then copy-paste the line manually.
     """
-    colors = [f"'{c[1:]}'" for c in colorsets[cset]]
-    newline = f"axes.prop_cycle : cycler('color', [{', '.join(colors)}])\n"
+    colors = [c[1:] for c in colorsets[cset]]
+    newline = f"axes.prop_cycle : cycler(color={colors!r})\n"
     print(f"New config line: {newline}", end="")
-
-    if dry:
-        return
 
     if fname is None:
         fname = os.path.join(matplotlib.get_configdir(), "matplotlibrc")
     print(f"Injecting line in file '{fname}'")
 
-    base_dir = os.path.dirname(fname)
-    if not os.path.exists(base_dir):
-        os.makedirs(base_dir, exist_ok=True)
-
     if os.path.exists(fname):
-        # check if cycler for color already exists in file
         with open(fname) as fp:
             lines = fp.readlines()
 
-        has_line = False
-        line_idx = 0
-        for i, line in enumerate(lines):
-            if line.startswith("axes.prop") and (
-                "cycler('color')" or 'cycler("color")' in line
-            ):
-                has_line = True
-                line_idx = i
-                break
+        rcparams = matplotlib.rc_params_from_file(fname, use_default_template=False)
+        old_cycler = rcparams.get("axes.prop_cycle")
 
-        if has_line:
+        if old_cycler is not None:
+            if old_cycler.keys != {"color"}:
+                raise RuntimeError(
+                    "Cannot replace existing cycler that contains keys "
+                    f"other than color: {old_cycler}"
+                )
+
+            line_idx = 0
+            for i, line in enumerate(lines):
+                if line.startswith("axes.prop_cycle"):
+                    line_idx = i
+                    break
+            print(f"Replacing existing line {line_idx}:'{line.strip()}'")
             lines[line_idx] = newline
         else:
             lines.append(newline)
     else:
         lines = [newline]
+
+    if dry:
+        return
+
+    base_dir = os.path.dirname(fname)
+    if not os.path.exists(base_dir):
+        os.makedirs(base_dir, exist_ok=True)
 
     with open(fname, "w") as fp:
         fp.writelines(lines)
@@ -250,14 +252,12 @@ def _make_linear_cmap(
     name: str, colors: Sequence[str], bad: str
 ) -> LinearSegmentedColormap:
     cmap = LinearSegmentedColormap.from_list(name, colors)
-    cmap.set_bad(bad)
-    return cmap
+    return cmap.with_extremes(bad=bad)  # pyrefly: ignore[bad-return]
 
 
 def _make_discrete_cmap(name: str, colors: Sequence[str], bad: str) -> ListedColormap:
     cmap = ListedColormap(colors, name=name)
-    cmap.set_bad(bad)
-    return cmap
+    return cmap.with_extremes(bad=bad)  # pyrefly: ignore[bad-return]
 
 
 class ColormapMapping(dict[str, LinearSegmentedColormap | ListedColormap]):
@@ -485,7 +485,7 @@ def tol_cset(colorset=None):
     if colorset not in namelist:
         colorset = "bright"
         log.warning(
-            "Requested colorset not defined, using '%s'. " "Known colorsets are %s.",
+            "Requested colorset not defined, using '%s'. Known colorsets are %s.",
             colorset,
             namelist,
         )
@@ -543,7 +543,7 @@ def tol_cmap(
     if colormap not in cmaps_name:
         colormap = "rainbow_PuRd"
         log.warning(
-            "Requested colormap not defined, using '%s'. " "Known colormaps are %s.",
+            "Requested colormap not defined, using '%s'. Known colormaps are %s.",
             colormap,
             cmaps_name,
         )

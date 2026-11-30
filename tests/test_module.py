@@ -1,12 +1,20 @@
 """Test all module."""
 
+import json
 import os
+from importlib import resources
+from pathlib import Path
+from typing import NamedTuple
 
+import matplotlib
 import matplotlib.pyplot as plt
 import pytest
-from matplotlib.colors import LinearSegmentedColormap, ListedColormap
+from matplotlib.colors import LinearSegmentedColormap, ListedColormap, to_rgba
 
 import tol_colors as tc
+
+with resources.files("tol_colors").joinpath("colors.json").open("r") as fp:
+    _colors = json.load(fp)
 
 
 class TestColorsets:
@@ -49,47 +57,115 @@ class TestColorsets:
         assert tc.dark.dark_green == "#225522"
         assert tc.land_cover.mixed_forest == "#55AA22"
 
-    def test_set_default(self, capfd, tmp_path):
-        def config_line(cset):
-            colors = [f"'{c[1:]}'" for c in tc.colorsets[cset]]
-            line = f"axes.prop_cycle : cycler('color', [{', '.join(colors)}])"
-            return line
+    def test_all_values(self):
+        for name in self.csets_type:
+            cset = tc.colorsets[name]
+            for colorname in cset._fields:
+                assert getattr(cset, colorname) == _colors["colorsets"][name][colorname]
 
-        target_bright = (
-            "axes.prop_cycle : cycler('color', ['4477AA', 'EE6677', '228833', "
-            "'CCBB44', '66CCEE', 'AA3377', 'BBBBBB'])"
+
+class TestSetDefault:
+    def check_cycler(self, fname: Path | str, cset: NamedTuple) -> None:
+        rcparams = matplotlib.rc_params_from_file(
+            str(fname), use_default_template=False
         )
-        assert config_line("bright") == target_bright
+        cycler = rcparams.get("axes.prop_cycle")
 
-        # Test dry-run
+        assert cycler is not None
+        assert cycler.keys == {"color"}
+        assert tuple(cycler.by_key()["color"]) == cset
+
+    def config_line(self, cset: str):
+        colors = [c[1:] for c in tc.colorsets[cset]]
+        line = f"axes.prop_cycle : cycler(color={colors!s})"
+        return line
+
+    def test_dry(self, tmp_path: Path) -> None:
         fname = tmp_path / "matplotlibrc"
-        tc.set_default_colors("bright", fname=fname, dry=True)
+        tc.set_default_colors("bright", fname=str(fname), dry=True)
         assert not os.path.exists(fname)
+
+        # existing file
+        tc.set_default_colors("vibrant", fname=str(fname))
+        with open(fname) as fp:
+            content = fp.read()
+        tc.set_default_colors("bright", fname=str(fname), dry=True)
+        with open(fname) as fp:
+            new_content = fp.read()
+        assert new_content == content
+
+    def test_print_output(self, capfd, tmp_path: Path) -> None:
+        fname = tmp_path / "matplotlibrc"
+
+        lines = [
+            f"New config line: {self.config_line('bright')}",
+            f"Injecting line in file '{fname!s}'",
+        ]
+
+        tc.set_default_colors("bright", fname=str(fname))
         captured = capfd.readouterr()
-        assert captured.out.splitlines()[-1] == "New config line: " + target_bright
+        assert captured.out.splitlines() == lines
 
-        # Test writing to file
-        tc.set_default_colors("bright", fname=fname)
+        lines = [
+            f"New config line: {self.config_line('vibrant')}",
+            f"Injecting line in file '{fname!s}'",
+            f"Replacing existing line 0:'{self.config_line('bright')}'",
+        ]
+        tc.set_default_colors("vibrant", fname=str(fname))
+        captured = capfd.readouterr()
+        assert captured.out.splitlines() == lines
+
+    def test_new_file(self, tmp_path: Path) -> None:
+        fname = tmp_path / "matplotlibrc"
+        tc.set_default_colors("bright", fname=str(fname))
+
         with open(fname) as fd:
             lines = fd.readlines()
             assert len(lines) == 1
-            assert lines[0] == target_bright + "\n"
+            assert lines[0].strip() == self.config_line("bright")
 
-        # Test changing existing file (only one line in file)
-        tc.set_default_colors("vibrant", fname=fname)
+    def test_existing_file(self, tmp_path: Path) -> None:
+        fname = tmp_path / "matplotlibrc"
+        tc.set_default_colors("bright", fname=str(fname))
+        tc.set_default_colors("vibrant", fname=str(fname))
+
         with open(fname) as fd:
             lines = fd.readlines()
             assert len(lines) == 1
-            assert lines[0] == config_line("vibrant") + "\n"
+            assert lines[0].strip() == self.config_line("vibrant")
 
-        # changing existing file (multiple lines)
-        lines += ["\n", "font.size : 9\n"]
+        self.check_cycler(fname, tc.vibrant)
+
+    def test_existing_file_multiline(self, tmp_path: Path) -> None:
+        fname = tmp_path / "matplotlibrc"
+        lines = [
+            "font.size : 9\n",
+            "\n",
+            self.config_line("bright") + "\n",
+            "\n",
+            "figure.dpi : 150\n",
+        ]
         with open(fname, "w") as fd:
             fd.writelines(lines)
-        tc.set_default_colors("pale", fname=fname)
+
+        tc.set_default_colors("vibrant", fname=str(fname))
+        lines[2] = self.config_line("vibrant") + "\n"
         with open(fname) as fd:
-            lines = fd.readlines()
-            assert lines == [config_line("pale") + "\n", "\n", "font.size : 9\n"]
+            assert fd.readlines() == lines
+
+        self.check_cycler(fname, tc.vibrant)
+
+    def test_existing_complex_cycler(self, tmp_path: Path) -> None:
+        fname = tmp_path / "matplotlibrc"
+        lines = [
+            "font.size : 9\n",
+            "axes.prop_cycle : cycler(color=['r', 'g'], linestyle=['-', '--'])\n",
+        ]
+        with open(fname, "w") as fd:
+            fd.writelines(lines)
+
+        with pytest.raises(RuntimeError):
+            tc.set_default_colors("vibrant", fname=str(fname))
 
 
 class TestColormaps:
@@ -129,12 +205,21 @@ class TestColormaps:
         assert len(all_names) == len(tc.colormaps)
 
     def test_copy(self):
-        cmap = tc.colormaps["sunset"]
-        cmap.set_over("w")
-        assert (tc.colormaps["sunset"].get_over() != cmap.get_over()).any()
-
         for name in self.get_all():
             assert tc.colormaps[name] is not getattr(tc, name)
+
+    def test_bad(self):
+        for name in self.get_all():
+            if name.startswith("rainbow"):
+                if name.startswith("rainbow_Pu"):
+                    bad = _colors["rainbow_linear"]["bad_Pu"]
+                else:
+                    bad = _colors["rainbow_linear"]["bad_Wh"]
+            else:
+                name_data = name.removesuffix("_r").removesuffix("_discrete")
+                bad = _colors["colormaps"][name_data]["bad"]
+            cmap = tc.colormaps[name]
+            assert all(cmap.get_bad() == to_rgba(bad))
 
     def test_types(self):
         for name in self.get_linear():

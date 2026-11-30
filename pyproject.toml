@@ -35,7 +35,7 @@ classifiers = [
 license = 'BSD-3-Clause'
 license-files = ['LICENSE*']
 
-requires-python = '>=3.9'
+requires-python = '>=3.11'
 dependencies = [
     'numpy',
     'matplotlib',
@@ -44,15 +44,13 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     'ruff',
-    'mypy>=1.5',
+    'pyrefly',
     'pytest>=7.4',
 ]
 docs = [
-    'sphinx==8.2.*',
-    'pydata-sphinx-theme==0.15.*',
+    'sphinx==9.2.*',
+    'pydata-sphinx-theme==0.24.*',
     'colorspacious',
-    'viscm',
-    'PyQt5'
 ]
 tests = [
     'pytest>=7.4'
@@ -62,9 +60,8 @@ tests = [
 'Source' = 'https://github.com/Descanonge/tol_colors'
 'Documentation' = 'https://tol-colors.readthedocs.io'
 
-[tool.mypy]
-disable_error_code = ['annotation-unchecked']
-ignore_missing_imports = true
+[tool.pyrefly]
+preset = "default"
 
 [tool.ruff]
 line-length = 88
