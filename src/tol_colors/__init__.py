@@ -251,13 +251,13 @@ def set_default_colors(
 def _make_linear_cmap(
     name: str, colors: Sequence[str], bad: str
 ) -> LinearSegmentedColormap:
-    cmap = LinearSegmentedColormap.from_list(name, colors, bad=bad)
-    return cmap
+    cmap = LinearSegmentedColormap.from_list(name, colors)
+    return cmap.with_extremes(bad=bad)  # pyrefly: ignore[bad-return]
 
 
 def _make_discrete_cmap(name: str, colors: Sequence[str], bad: str) -> ListedColormap:
-    cmap = ListedColormap(colors, name=name, bad=bad)
-    return cmap
+    cmap = ListedColormap(colors, name=name)
+    return cmap.with_extremes(bad=bad)  # pyrefly: ignore[bad-return]
 
 
 class ColormapMapping(dict[str, LinearSegmentedColormap | ListedColormap]):
