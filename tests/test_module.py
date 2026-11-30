@@ -4,7 +4,9 @@ import json
 import os
 from importlib import resources
 from pathlib import Path
+from typing import NamedTuple
 
+import matplotlib
 import matplotlib.pyplot as plt
 import pytest
 from matplotlib.colors import LinearSegmentedColormap, ListedColormap, to_rgba
@@ -63,6 +65,16 @@ class TestColorsets:
 
 
 class TestSetDefault:
+    def check_cycler(self, fname: Path | str, cset: NamedTuple) -> None:
+        rcparams = matplotlib.rc_params_from_file(
+            str(fname), use_default_template=False
+        )
+        cycler = rcparams.get("axes.prop_cycle")
+
+        assert cycler is not None
+        assert cycler.keys == {"color"}
+        assert tuple(cycler.by_key()["color"]) == cset
+
     def config_line(self, cset: str):
         colors = [c[1:] for c in tc.colorsets[cset]]
         line = f"axes.prop_cycle : cycler(color={colors!s})"
@@ -122,6 +134,8 @@ class TestSetDefault:
             assert len(lines) == 1
             assert lines[0].strip() == self.config_line("vibrant")
 
+        self.check_cycler(fname, tc.vibrant)
+
     def test_existing_file_multiline(self, tmp_path: Path) -> None:
         fname = tmp_path / "matplotlibrc"
         lines = [
@@ -138,6 +152,8 @@ class TestSetDefault:
         lines[2] = self.config_line("vibrant") + "\n"
         with open(fname) as fd:
             assert fd.readlines() == lines
+
+        self.check_cycler(fname, tc.vibrant)
 
     def test_existing_complex_cycler(self, tmp_path: Path) -> None:
         fname = tmp_path / "matplotlibrc"
