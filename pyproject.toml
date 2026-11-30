@@ -48,10 +48,9 @@ dev = [
     'pytest>=7.4',
 ]
 docs = [
-    'sphinx==8.2.*',
-    'pydata-sphinx-theme==0.15.*',
+    'sphinx==9.2.*',
+    'pydata-sphinx-theme==0.24.*',
     'colorspacious',
-    'PyQt5'
 ]
 tests = [
     'pytest>=7.4'
